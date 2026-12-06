@@ -23,19 +23,22 @@ spawn workers only after the user agrees on the task and tells you to start.
 you run inside rex on the same machine as the workers.
 run these commands from this repo's root.
 
-per task, pick a short kebab-case `task` name:
+per task, pick a short kebab-case `task` name for the branch and paths, and a 2-3 word `title` for its rex tabs:
 ```sh
 task=add-login-page
+title="build auth"
 repo=$HOME/Projects/<repo>
 dir=$repo.$task
 run=$HOME/.orchestrator/runs/$task
 worker_rules=$PWD/worker.md
 ```
 
-workers run in the `workers` rex session and reviews in the `review` session. create a session when it's missing:
+workers run in the `workers` rex session and reviews in the `review` session. each task gets tabs named `$title`.
+create a session when it's missing, and close the tab rex creates with it, so the session only holds task tabs:
 ```sh
 for s in workers review; do
-  rex ls --json | jq -e --arg s "$s" '.sessions[] | select(.label == $s)' >/dev/null || rex new "$s" --json >/dev/null
+  rex ls --json | jq -e --arg s "$s" '.sessions[] | select(.label == $s)' >/dev/null ||
+    rex window close -s "$s" "$(rex new "$s" --json | jq -er '.initial_windows[0].window_id')"
 done
 ```
 
@@ -68,7 +71,7 @@ the rules every worker follows, and its report format, are in `worker.md`. don't
 
 ## spawn
 ```sh
-block=$(rex run -s workers -c "$dir" --label "agent:$task" --focus=false --interactive --json -- \
+block=$(rex window new "$title" -s workers -c "$dir" --focus=false --interactive --json -- \
   sh -c 'exec pi -p --session-id "$1" --append-system-prompt "$2" @"$3" "Do the task in the attached brief." > "$4" 2> "$5"' \
   sh "$task" "$worker_rules" "$run/brief.md" "$run/report.md" "$run/err.log" | jq -er '.block_ids[0]')
 ```
@@ -91,7 +94,7 @@ rex wait -s workers "$block" --for 30m --json
 ## fix round
 resume the same worker's session with a new prompt and a new report file, numbered per round:
 ```sh
-block=$(rex run -s workers -c "$dir" --label "agent:$task" --focus=false --interactive --json -- \
+block=$(rex window new "$title" -s workers -c "$dir" --focus=false --interactive --json -- \
   sh -c 'exec pi -p --session-id "$1" --append-system-prompt "$2" "$3" > "$4" 2> "$5"' \
   sh "$task" "$worker_rules" "<what to fix>" "$run/report-2.md" "$run/err-2.log" | jq -er '.block_ids[0]')
 ```
@@ -124,7 +127,7 @@ if a style check fails, report it to the user and discuss how to steer the worke
 ## hand off to the user
 open the worktree in lazygit in the `review` session:
 ```sh
-rex window new "review:$task" -s review -c "$dir" --focus=false -- lazygit
+rex window new "$title" -s review -c "$dir" --focus=false -- lazygit
 ```
 then summarize for the user: the worker's intention, what changed, check results, your review findings, and open issues.
 the user may review only part of it. wait for the user to say they're done, then start the next round or finish the task.
