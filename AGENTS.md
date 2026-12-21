@@ -16,8 +16,9 @@ designs must be made together with the user.
 spawn workers only after the user agrees on the task and tells you to start.
 
 # permissions
-- workers don't commit, push, or merge. the user reviews and commits.
-- you don't commit, push, or merge in target repos either, unless the user asks.
+- workers commit on their task branch, push it, and open a pull request. they never push to the default branch or merge.
+- the user reviews and merges PRs. you don't commit, push, or merge in target repos unless the user asks.
+- workers push through a fine-grained GitHub token stored on the host (`sbx secret set github --sandbox pi-workers`).
 
 # setup
 you run inside rex on the same machine as the workers.
@@ -109,12 +110,13 @@ block=$(rex window new "$title" -s workers -c "$dir" --focus=false --interactive
 after two fix rounds on the same problem, stop and report to the user.
 
 # code review
-the worker's changes are uncommitted. everything since the user's last commit is this round's work:
+the worker's changes are commits on the task branch, in the PR linked in its report:
 ```sh
+gh pr view "$task" -R <owner/repo>
+gh pr diff "$task" -R <owner/repo>
 git -C "$dir" status --short
-git -C "$dir" diff HEAD
 ```
-read untracked files directly. don't stage anything; staging is the user's.
+the last command should be empty; uncommitted leftovers mean the worker didn't finish cleanly. check that the PR description follows the format in `worker.md`.
 
 ## deterministic checks
 - lint and compiler checks pass
@@ -137,7 +139,7 @@ open the worktree in lazygit in the `review` session:
 ```sh
 rex window new "$title" -s review -c "$dir" --focus=false -- lazygit
 ```
-then summarize for the user: the worker's intention, what changed, check results, your review findings, and open issues.
+then summarize for the user: the PR link, the worker's intention, what changed, check results, your review findings, and open issues.
 the user may review only part of it. wait for the user to say they're done, then start the next round or finish the task.
 
 # documentation updates
