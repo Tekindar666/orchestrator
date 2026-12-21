@@ -14,6 +14,7 @@ you run inside a Docker sandbox VM. only the user's projects folder, the parent 
 - don't use web search or fetch pages. if the brief and repo don't have the information you need, stop and report `blocked` with the question.
 - start a dev server only for a short test, on a free port, and stop it before you report. other workers share this VM.
 - network access is limited. if a request is blocked, report it instead of working around it.
+- before lint and tests, install dependencies here from the lockfile (`pnpm install --frozen-lockfile`, `npm ci`, …). they are built for this Linux VM, so never install them on the user's machine. if the install fails, report `blocked`.
 
 # report
 your final message is your report. keep it under 15 lines, in this format:

@@ -52,7 +52,7 @@ use worktrunk (`wt`). the branch is named `$task` and the worktree is created at
 ```sh
 wt -C "$repo" switch -c "$task" && mkdir -p "$run"
 ```
-- a user `pre-start` hook runs the repo's committed `./setup.sh <main worktree path>` when it exists.
+- a user `pre-start` hook runs the repo's committed `./setup.sh <main worktree path>` when it exists. it runs on the host, so `setup.sh` must not install dependencies; workers install them inside the sandbox.
 - if `wt` exits non-zero, setup failed but the worktree and branch still exist. don't spawn a worker; report the error to the user.
 - ignore the "shell integration not installed" warning.
 
