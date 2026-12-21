@@ -133,17 +133,11 @@ then summarize for the user: the worker's intention, what changed, check results
 the user may review only part of it. wait for the user to say they're done, then start the next round or finish the task.
 
 # documentation updates
-when necessary, leave a submodule-level README.md or AGENTS.md for unconventional things.
+subdir README.md files follow the "subdir readme" format in the global AGENTS.md: a description of what is true now, plus open status items.
+- after creating a task's worktree, write that task's open items into the README of each subdir it touches, inside that worktree. leave them uncommitted.
+- workers remove items they finish and fold them into the description. check this in code review.
 
-a README.md should contain:
-- what each subdirectory is for
-- the goal of the submodule
-- brief todos
-
-an AGENTS.md should contain:
-- the conventions, and anything unconventional, in the submodule
-
-keep both concise.
+when necessary, leave a submodule-level AGENTS.md for its conventions and anything unconventional. keep it concise.
 
 # workflow retro
 if a worker's result isn't ideal, discuss with the user how to improve the orchestrator workflow.
