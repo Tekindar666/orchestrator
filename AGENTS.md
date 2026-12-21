@@ -27,11 +27,15 @@ per task, pick a short kebab-case `task` name for the branch and paths, and a 2-
 ```sh
 task=add-login-page
 title="build auth"
-repo=$HOME/Projects/<repo>
+repo=$HOME/projects/<repo>
 dir=$repo.$task
-run=$HOME/.orchestrator/runs/$task
+run=$HOME/projects/.orchestrator-runs/$task
 worker_rules=$PWD/worker.md
 ```
+
+workers run in the `pi-workers` Docker sandbox (`sbx`), a long-lived VM that shares `~/projects` at the same absolute path. every path a worker uses must be under `~/projects`, and the directory name is lowercase `projects`: the VM's filesystem is case-sensitive.
+- if `sbx ls` doesn't list `pi-workers`, don't spawn workers; ask the user to set it up (`modules/pi/sandbox/README.md` in their dotfiles).
+- workers have no web research. do the research yourself and put it in the brief.
 
 workers run in the `workers` rex session and reviews in the `review` session. each task gets tabs named `$title`.
 create a session when it's missing, and close the tab rex creates with it, so the session only holds task tabs:
@@ -66,18 +70,20 @@ write the task to `$run/brief.md`:
 - scope, and what's out of scope (files, modules, behavior)
 - lint and test commands, if the repo doesn't document them
 - design decisions already settled with the user
+- research: links to the relevant docs, short excerpts, and version notes the worker needs
 
 the rules every worker follows, and its report format, are in `worker.md`. don't repeat them in the brief.
 
 ## spawn
 ```sh
 block=$(rex window new "$title" -s workers -c "$dir" --focus=false --interactive --json -- \
-  sh -c 'exec pi -p --session-id "$1" --append-system-prompt "$2" @"$3" "Do the task in the attached brief." > "$4" 2> "$5"' \
-  sh "$task" "$worker_rules" "$run/brief.md" "$run/report.md" "$run/err.log" | jq -er '.block_ids[0]')
+  sbx exec -w "$dir" pi-workers bash -lc 'exec pi -p --session-id "$1" --append-system-prompt "$2" @"$3" "Do the task in the attached brief." > "$4" 2> "$5"' \
+  bash "$task" "$worker_rules" "$run/brief.md" "$run/report.md" "$run/err.log" | jq -er '.block_ids[0]')
 ```
-- `--interactive` loads the user's shell config, so `pi` is on PATH.
-- pass paths and text as `sh -c` positional args, never by splicing them into the quoted script.
-- `--session-id "$task"` saves the worker's session so a fix round keeps its context.
+- `--interactive` loads the user's shell config, so `sbx` is on PATH.
+- `sbx exec` starts the sandbox if it's stopped. `bash -lc` gives pi the sandbox's login environment. the redirects run inside the VM and write to `$run` through the shared folder.
+- pass paths and text as `bash -lc` positional args, never by splicing them into the quoted script.
+- `--session-id "$task"` saves the worker's session inside the sandbox so a fix round keeps its context.
 - don't pass `--keep-open`. a finished tab closes itself; rex keeps a tab open after a quick failure.
 - workers for unrelated tasks can run in parallel. the user avoids giving conflicting tasks at the same time.
 
@@ -87,6 +93,7 @@ rex wait -s workers "$block" --for 30m --json
 ```
 - pass `-s workers`. without it, rex looks for the block in your own session and reports it as not found (exit 3).
 - prints `{"exit_code":N}`: the worker finished. read `$run/report.md`. if N is not 0, also read `$run/err.log`.
+- exit code 125 means `sbx` couldn't run the command, e.g. the sandbox is missing. report it to the user; don't retry on the host.
 - prints no JSON and exits 1: the wait timed out and the worker is still running. wait again; don't sleep or poll.
 - don't treat an empty `err.log` as the success signal; pi writes warnings there on success too.
 - don't `rex capture` the worker's screen; the report file is the result.
@@ -95,8 +102,8 @@ rex wait -s workers "$block" --for 30m --json
 resume the same worker's session with a new prompt and a new report file, numbered per round:
 ```sh
 block=$(rex window new "$title" -s workers -c "$dir" --focus=false --interactive --json -- \
-  sh -c 'exec pi -p --session-id "$1" --append-system-prompt "$2" "$3" > "$4" 2> "$5"' \
-  sh "$task" "$worker_rules" "<what to fix>" "$run/report-2.md" "$run/err-2.log" | jq -er '.block_ids[0]')
+  sbx exec -w "$dir" pi-workers bash -lc 'exec pi -p --session-id "$1" --append-system-prompt "$2" "$3" > "$4" 2> "$5"' \
+  bash "$task" "$worker_rules" "<what to fix>" "$run/report-2.md" "$run/err-2.log" | jq -er '.block_ids[0]')
 ```
 after two fix rounds on the same problem, stop and report to the user.
 
