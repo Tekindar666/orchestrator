@@ -27,13 +27,13 @@ per task, pick a short kebab-case `task` name for the branch and paths, and a 2-
 ```sh
 task=add-login-page
 title="build auth"
-repo=$HOME/projects/<repo>
+repo=$HOME/Projects/<repo>
 dir=$repo.$task
-run=$HOME/projects/.orchestrator-runs/$task
+run=$HOME/Projects/.orchestrator-runs/$task
 worker_rules=$PWD/worker.md
 ```
 
-workers run in the `pi-workers` Docker sandbox (`sbx`), a long-lived VM that shares `~/projects` at the same absolute path. every path a worker uses must be under `~/projects`, and the directory name is lowercase `projects`: the VM's filesystem is case-sensitive.
+workers run in the `pi-workers` Docker sandbox (`sbx`), a long-lived VM that shares `~/Projects` at the same absolute path. every path a worker uses must be under `~/Projects`, spelled with a capital P: macOS accepts `~/projects`, but the VM's filesystem is case-sensitive, and git worktrees record the path they were created with.
 - if `sbx ls` doesn't list `pi-workers`, don't spawn workers; ask the user to set it up (`modules/pi/sandbox/README.md` in their dotfiles).
 - workers have no web research. do the research yourself and put it in the brief.
 
@@ -77,11 +77,12 @@ the rules every worker follows, and its report format, are in `worker.md`. don't
 ## spawn
 ```sh
 block=$(rex window new "$title" -s workers -c "$dir" --focus=false --interactive --json -- \
-  sbx exec -w "$dir" pi-workers bash -lc 'exec pi -p --session-id "$1" --append-system-prompt "$2" @"$3" "Do the task in the attached brief." > "$4" 2> "$5"' \
+  sbx exec -w "$dir" pi-workers bash -lc 'exec pi -p --session-id "$1" --append-system-prompt "$2" @"$3" "Do the task in the attached brief." < /dev/null > "$4" 2> "$5"' \
   bash "$task" "$worker_rules" "$run/brief.md" "$run/report.md" "$run/err.log" | jq -er '.block_ids[0]')
 ```
 - `--interactive` loads the user's shell config, so `sbx` is on PATH.
 - `sbx exec` starts the sandbox if it's stopped. `bash -lc` gives pi the sandbox's login environment. the redirects run inside the VM and write to `$run` through the shared folder.
+- keep `< /dev/null`. inside `sbx exec`, stdin is an open socket, and `pi -p` waits forever for piped input without it.
 - pass paths and text as `bash -lc` positional args, never by splicing them into the quoted script.
 - `--session-id "$task"` saves the worker's session inside the sandbox so a fix round keeps its context.
 - don't pass `--keep-open`. a finished tab closes itself; rex keeps a tab open after a quick failure.
@@ -102,7 +103,7 @@ rex wait -s workers "$block" --for 30m --json
 resume the same worker's session with a new prompt and a new report file, numbered per round:
 ```sh
 block=$(rex window new "$title" -s workers -c "$dir" --focus=false --interactive --json -- \
-  sbx exec -w "$dir" pi-workers bash -lc 'exec pi -p --session-id "$1" --append-system-prompt "$2" "$3" > "$4" 2> "$5"' \
+  sbx exec -w "$dir" pi-workers bash -lc 'exec pi -p --session-id "$1" --append-system-prompt "$2" "$3" < /dev/null > "$4" 2> "$5"' \
   bash "$task" "$worker_rules" "<what to fix>" "$run/report-2.md" "$run/err-2.log" | jq -er '.block_ids[0]')
 ```
 after two fix rounds on the same problem, stop and report to the user.
