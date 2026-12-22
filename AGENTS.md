@@ -28,13 +28,13 @@ per task, pick a short kebab-case `task` name for the branch and paths, and a 2-
 ```sh
 task=add-login-page
 title="build auth"
-repo=$HOME/Projects/<repo>
+repo=$HOME/projects/<repo>
 dir=$repo.$task
-run=$HOME/Projects/.orchestrator-runs/$task
+run=$HOME/projects/.orchestrator-runs/$task
 worker_rules=$PWD/worker.md
 ```
 
-workers run in the `pi-workers` Docker sandbox (`sbx`), a long-lived VM that shares `~/Projects` at the same absolute path. every path a worker uses must be under `~/Projects`, spelled with a capital P: macOS accepts `~/projects`, but the VM's filesystem is case-sensitive, and git worktrees record the path they were created with.
+workers run in the `pi-workers` Docker sandbox (`sbx`), a long-lived VM that shares `~/projects` at the same absolute path. every path a worker uses must be under `~/projects`, spelled in lowercase on every machine: the VM's filesystem is case-sensitive, and git worktrees record the path they were created with.
 - if `sbx ls` doesn't list `pi-workers`, don't spawn workers; ask the user to set it up (`modules/pi/sandbox/README.md` in their dotfiles).
 - workers have no web research. do the research yourself and put it in the brief.
 
